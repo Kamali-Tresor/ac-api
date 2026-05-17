@@ -1,0 +1,341 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id        String    @id @default(uuid())
+  name      String
+  email     String    @unique
+  username  String    @unique
+  password String
+  resetToken String?
+  resetTokenExpiry DateTime?
+  phone     String
+  role      String    @default("GUEST")
+  avatar    String?
+  avatarPublicId String?
+  bio       String?
+  superhost Boolean   @default(false)
+  listings  Listing[]
+  pendingListings PendingListing[]
+  bookings  Booking[]
+  reviews   Review[]
+  profile Profile?
+  wishlist                 Wishlist[]
+  guestConversations       Conversation[]           @relation("GuestConversations")
+  hostConversations        Conversation[]           @relation("HostConversations")
+  sentMessages             Message[]                @relation("SentMessages")
+  hostGuestReviews         GuestReview[]            @relation("HostGuestReviews")
+  receivedGuestReviews     GuestReview[]            @relation("GuestReviewsReceived")
+  notificationPreference   NotificationPreference?
+  notifications            Notification[]
+  auditLogs                AuditLog[]
+  reportsFiled             Report[]                 @relation("ReportsFiled")
+  damageClaimsAsHost       DamageClaim[]            @relation("DamageClaimsAsHost")
+  damageClaimsAsGuest      DamageClaim[]            @relation("DamageClaimsAsGuest")
+  createdAt DateTime  @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([name])
+  @@index([role])
+}
+
+model Listing {
+  id             String    @id @default(uuid())
+  title          String
+  description    String
+  location       String
+  pricePerNight  Float
+  guests         Int
+  type           String
+  status         String    @default("PENDING")
+  amenities      String[]
+  houseRules     String[]  @default([])
+  instantBook         Boolean   @default(false)
+  checkInMethod       String?
+  checkInInstructions String?
+  blockedDates        DateTime[]
+  minStay        Int       @default(1)
+  maxStay        Int?
+  rating         Float?
+  userId         String
+  user           User      @relation(fields: [userId], references: [id])
+  bookings       Booking[]
+  reviews        Review[]
+  Listingphotos ListingPhoto []
+  wishlist       Wishlist[]
+  conversations  Conversation[]
+  createdAt      DateTime  @default(now())
+
+  @@index([userId])
+  @@index([location])
+  @@index([type])
+  @@index([pricePerNight])
+}
+
+model Conversation {
+  id        String    @id @default(uuid())
+  guestId   String
+  hostId    String
+  listingId String?
+  guest     User      @relation("GuestConversations", fields: [guestId], references: [id])
+  host      User      @relation("HostConversations", fields: [hostId], references: [id])
+  listing   Listing?  @relation(fields: [listingId], references: [id])
+  messages  Message[]
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@index([guestId])
+  @@index([hostId])
+  @@index([listingId])
+}
+
+model Message {
+  id             String       @id @default(uuid())
+  conversationId String
+  senderId       String
+  body           String
+  readAt         DateTime?
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender         User         @relation("SentMessages", fields: [senderId], references: [id])
+  createdAt      DateTime     @default(now())
+
+  @@index([conversationId])
+  @@index([senderId])
+}
+
+model Booking {
+  id                String       @id @default(uuid())
+  userId            String
+  listingId         String
+  checkIn           DateTime
+  checkOut          DateTime
+  guests            Int
+  total             Float
+  status            String       @default("confirmed")
+  flightNumber      String?
+  arrivalTime       DateTime?
+  tripNotes         String?
+  user              User         @relation(fields: [userId], references: [id])
+  listing           Listing      @relation(fields: [listingId], references: [id])
+  guestReview       GuestReview?
+  damageClaim       DamageClaim?
+  createdAt         DateTime     @default(now())
+
+  @@index([userId])
+  @@index([listingId])
+  @@index([status])
+}
+
+model GuestReview {
+  id            String   @id @default(uuid())
+  bookingId     String   @unique
+  hostId        String
+  guestId       String
+  overallRating Int
+  cleanliness   Int
+  communication Int
+  respect       Int
+  houseRules    Int
+  recommend     Boolean
+  comment       String?
+  booking       Booking  @relation(fields: [bookingId], references: [id])
+  host          User     @relation("HostGuestReviews", fields: [hostId], references: [id])
+  guest         User     @relation("GuestReviewsReceived", fields: [guestId], references: [id])
+  createdAt     DateTime @default(now())
+
+  @@index([guestId])
+  @@index([hostId])
+}
+
+model Profile {
+  id     String  @id @default(uuid())
+  bio      String?
+  website  String?
+  country  String?
+  user     User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId   String  @unique
+}
+
+model ListingPhoto {
+  id        String  @id @default(uuid())
+  url       String
+  publicId  String
+  listing   Listing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  listingId String
+}
+
+model PendingListing {
+  id                  String               @id @default(uuid())
+  title               String
+  description         String
+  location            String
+  pricePerNight       Float
+  guests              Int
+  type                String
+  status              String               @default("PENDING")
+  rejectionReason     String?
+  amenities           String[]
+  houseRules          String[]             @default([])
+  instantBook         Boolean              @default(false)
+  checkInMethod       String?
+  checkInInstructions String?
+  blockedDates        DateTime[]
+  minStay             Int                  @default(1)
+  maxStay             Int?
+  userId              String
+  user                User                 @relation(fields: [userId], references: [id])
+  photos              PendingListingPhoto[]
+  createdAt           DateTime             @default(now())
+
+  @@index([userId])
+  @@index([status])
+}
+
+model PendingListingPhoto {
+  id               String         @id @default(uuid())
+  url              String
+  publicId         String
+  pendingListing   PendingListing @relation(fields: [pendingListingId], references: [id], onDelete: Cascade)
+  pendingListingId String
+}
+
+model Review {
+  id                  String    @id @default(uuid())
+  rating              Int
+  comment             String
+  ratingCleanliness   Float?
+  ratingAccuracy      Float?
+  ratingCommunication Float?
+  ratingLocation      Float?
+  ratingCheckIn       Float?
+  ratingValue         Float?
+  hostReply           String?
+  hostRepliedAt       DateTime?
+  userId              String
+  listingId           String
+  user                User      @relation(fields: [userId], references: [id])
+  listing             Listing   @relation(fields: [listingId], references: [id])
+  createdAt           DateTime  @default(now())
+
+  @@index([userId])
+  @@index([listingId])
+}
+
+
+model NotificationPreference {
+  id                    String  @id @default(uuid())
+  userId                String  @unique
+  emailBookingConfirmed Boolean @default(true)
+  emailBookingCancelled Boolean @default(true)
+  emailBookingApproved  Boolean @default(true)
+  emailNewMessage       Boolean @default(true)
+  emailReviewReceived   Boolean @default(true)
+  user                  User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model AuditLog {
+  id         String   @id @default(uuid())
+  action     String
+  targetId   String
+  targetType String
+  actorId    String
+  actor      User     @relation(fields: [actorId], references: [id], onDelete: Cascade)
+  metadata   String?
+  createdAt  DateTime @default(now())
+
+  @@index([actorId])
+  @@index([createdAt])
+}
+
+model Report {
+  id         String   @id @default(uuid())
+  reporterId String
+  reporter   User     @relation("ReportsFiled", fields: [reporterId], references: [id], onDelete: Cascade)
+  targetId   String
+  targetType String
+  reason     String
+  details    String?
+  status     String   @default("pending")
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([reporterId])
+  @@index([targetId])
+  @@index([status])
+}
+
+model DamageClaim {
+  id          String   @id @default(uuid())
+  bookingId   String   @unique
+  hostId      String
+  guestId     String
+  amount      Float
+  description String
+  status      String   @default("pending")
+  booking     Booking  @relation(fields: [bookingId], references: [id])
+  host        User     @relation("DamageClaimsAsHost",  fields: [hostId],  references: [id])
+  guest       User     @relation("DamageClaimsAsGuest", fields: [guestId], references: [id])
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([hostId])
+  @@index([guestId])
+  @@index([status])
+}
+
+model Wishlist {
+  id        String   @id @default(uuid())
+  userId    String
+  listingId String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  listing   Listing  @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([userId, listingId])
+  @@index([userId])
+}
+
+model Notification {
+  id        String   @id @default(uuid())
+  userId    String
+  type      String
+  title     String
+  body      String
+  link      String?
+  read      Boolean  @default(false)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([userId, read])
+}
+
+enum Role {
+  ADMIN
+  HOST
+  GUEST
+}
+
+enum ListingType {
+  APARTMENT
+  HOUSE
+  VILLA
+  CABIN
+}
+
+enum BookingStatus {
+  PENDING
+  CONFIRMED
+  CANCELLED
+}
